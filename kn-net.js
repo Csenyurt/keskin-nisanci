@@ -50,7 +50,7 @@
       for (const R of rooms.values()) R.rejoin();
       readyRes(true); return;
     }
-    if (m.t === 'authfail') { dead = true; readyRes(false); bigMsg('Bu giriş artık geçerli değil.<br><br><a href="/">🔄 Yeniden giriş yap</a>'); return; }
+    if (m.t === 'authfail') { dead = true; readyRes(false); if (everAuthed) { bigMsg('🔄 Oyun güncellendi, yenileniyor…'); setTimeout(() => location.replace('/'), 800); return; } bigMsg('Bu giriş artık geçerli değil.<br><br><a href="/">🔄 Yeniden giriş yap</a>'); return; }
     if (m.t === 'kicked') { dead = true; bigMsg('🚫 Oyundan çıkarıldın.'); return; }
     if (m.t === 'req') return addReq(m);
     if (m.t === 'reqgone') return delReq(m.id);

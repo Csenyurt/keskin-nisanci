@@ -119,6 +119,9 @@ h1{font-size:clamp(40px,8vw,92px);letter-spacing:8px;font-weight:700;line-height
 .chit.on{border-color:#ffd25e;background:rgba(255,210,94,.16)}.chit.lock{opacity:.5}.chit.pend{border-color:#5be37d}
 .chit .sw{width:44px;height:44px;border-radius:50%;margin:0 auto 6px;border:2px solid #ffffff44;display:flex;align-items:center;justify-content:center;font-size:28px}
 .chit .pr{font-size:12px;color:#ffd25e;margin-top:4px}.chstat{font-size:19px;font-weight:700;color:#ffd25e}
+#abuseBan{position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:60;pointer-events:none;font:900 22px system-ui,sans-serif;letter-spacing:3px;color:#ffd25e;background:linear-gradient(90deg,#3a0000cc,#6a0000ee,#3a0000cc);border:2px solid #ffd25e;border-radius:14px;padding:4px 18px;text-align:center;text-shadow:0 0 10px #ff3b3b,0 0 4px #000;animation:abP 1.2s ease-in-out infinite}
+#abuseBan small{display:block;font-size:11px;letter-spacing:1px;color:#fff}
+@keyframes abP{50%{box-shadow:0 0 22px #ff3b3b;transform:translateX(-50%) scale(1.05)}}
 #bMap{right:196px;top:56px;width:56px;height:56px;font-size:11px;border-radius:14px}
 #bView{right:258px;top:56px;width:56px;height:56px;font-size:10px;border-radius:14px;line-height:1.1}
 #bCar{left:50%;top:58%;width:84px;height:84px;margin-left:60px;background:rgba(79,227,255,.35);border-color:#4fe3ff}
@@ -265,6 +268,7 @@ a.btn{display:inline-block;text-decoration:none;text-align:center;box-sizing:bor
 </div></div>
 <div id="loading" class="screen hidden"><div id="loadTxt">SAVAŞ ALANI HAZIRLANIYOR</div><div class="bar"><div></div></div></div>
 
+<div id="abuseBan" class="hidden">👑 ADMIN ABUSE 👑<small>Silahlar 2x güçlü · Ödüller 4x</small></div>
 <div id="charS" class="screen hidden"><div class="pbox" style="max-width:960px;width:100%">
   <div style="font-size:28px;font-weight:700;letter-spacing:3px">👕 KARAKTER DÜZENLE</div>
   <div id="chStat" class="chstat"></div>
@@ -1044,8 +1048,8 @@ function toLobby(){cleanupGame();if(party){showParty();}else show('menu');}
 function endGame(reason){
   if(GM==='bots'){const rank=reason==='win'?1:reason==='dead'?P.rank:alive;cleanupGame();
     $('endTitle').textContent=reason==='win'?(party&&party.tm>0?'🏆 TAKIMINIZ KAZANDI!':'🏆 ZAFER SENİN! SON KALAN SENSİN'):reason==='dead'?'☠️ ÖLDÜN':'⏱️ SÜRE BİTTİ — HAYATTA KALDIN';
-    let rw='';if(!G.rw&&(reason==='win'||kills>0||performance.now()-(G.t0||0)>45000)){G.rw=1;let c=10+kills*8;if(rank<=10)c+=30;if(reason==='win'){c+=150;PROF.wins++;}PROF.coins+=c;PROF.games++;PROF.kills+=kills;saveProf();
-      rw=`<div class="row" style="color:#ffd25e;font-size:20px">🪙 +${c} para kazandın! · Toplam: <b>${PROF.coins}</b>${reason==='win'?' · 🏆 Galibiyet: <b>'+PROF.wins+'</b>':''}</div><div class="row" style="font-size:14px">Lobide 👕 KARAKTER DÜZENLE'den yeni eşyalar alabilirsin</div>`;}
+    let rw='';if(!G.rw&&(reason==='win'||kills>0||performance.now()-(G.t0||0)>45000)){G.rw=1;const RM=ABUSE?4:1;let c=10+kills*8;if(rank<=10)c+=30;if(reason==='win'){c+=150;PROF.wins+=RM;}c*=RM;PROF.coins+=c;PROF.games++;PROF.kills+=kills;saveProf();
+      rw=`<div class="row" style="color:#ffd25e;font-size:20px">${ABUSE?'👑 ADMIN ABUSE 4x! ':''}🪙 +${c} para kazandın! · Toplam: <b>${PROF.coins}</b>${reason==='win'?' · 🏆 Galibiyet: <b>'+PROF.wins+'</b>':''}</div><div class="row" style="font-size:14px">Lobide 👕 KARAKTER DÜZENLE'den yeni eşyalar alabilirsin</div>`;}
     $('endBox').innerHTML=`<div class="big">#${rank}</div><div class="row">SIRALAMA (${bots.length+1} oyuncu)</div><div class="row">Leş: <b>${kills}</b> · İsabet: ${G.hits}/${G.shots}</div><div class="row">En uzak leş: <b>${G.longest} m</b></div>`+rw;
     $('eParty').classList.toggle('hidden',!party);$('eAgain').classList.toggle('hidden',!!party);show('end');return;}
   $('endTitle').textContent='SÜRE BİTTİ';
@@ -1123,7 +1127,7 @@ function fire(){
   const spr=spread+(W.pel?W.pspread:0);if(spr){dir.x+=R(-spr,spr);dir.y+=R(-spr,spr)*.7;dir.z+=R(-spr,spr);dir.normalize();}
   ray.set(aimOrg(),dir);ray.far=650;
   const hits=ray.intersectObjects(GM==='bots'?shootables.concat(liveBotMeshes(),remoteMeshes()):shootables,false);
-  if(hits.length){const h=hits[0];const PD=PDMG[s.type]*(W.pel?Math.max(.1,1-h.distance/W.fall):1);const tg=h.object.userData.target;const hb=h.object.userData.bot;
+  if(hits.length){const h=hits[0];const PD=PDMG[s.type]*(W.pel?Math.max(.1,1-h.distance/W.fall):1)*(ABUSE?2:1);const tg=h.object.userData.target;const hb=h.object.userData.bot;
     const rp=h.object.userData.rp,bv=h.object.userData.bv;
     if(party)party.lastShot=[++party.seq,+P.pos.x.toFixed(1),+(P.pos.y-.2).toFixed(1),+P.pos.z.toFixed(1),+h.point.x.toFixed(1),+h.point.y.toFixed(1),+h.point.z.toFixed(1),WI[s.type]];
     if(rp&&rp.alive){if(!isMate(rp.tm)){const head=!!h.object.userData.head;const dmg=Math.round(PD*(head?(W.hsm||2.2):1));party.myHits.push([++party.seq,rp.peer,dmg,WEAP[s.type].short]);party.lastRemHit[rp.peer]=performance.now();(anyHit||(G.hits++,anyHit=true));sHit();$('hitm').style.opacity=1;setTimeout(()=>$('hitm').style.opacity=0,180);blood(h.point);}else feed('🤝 Takım arkadaşın!');}
@@ -1755,9 +1759,12 @@ const CUST={
  skin:{n:'🙂 Ten',it:[['k0','Buğday','#c99a78',0,0],['k1','Açık','#f0c8a8',0,0],['k2','Esmer','#8d5a3b',0,0],['k3','Koyu','#5a3a26',0,0]]},
  pack:{n:'🎒 Çanta',it:[['b0','Kahverengi','#5a4a33',0,0],['b1','Siyah','#1d1f24',40,0],['b2','Yeşil','#3c5229',40,0],['b3','Kırmızı','#9a2a2a',80,0],['b4','Altın','#d9a43a',300,2],['bA','👑 Admin Çantası','#e0ae22',0,0,'adm']]}};
 const CCATS=['shirt','pants','hat','gls','skin','pack'];
+const ABUSE=!!window.KN_ABUSE;
 let PROF={coins:0,wins:0,games:0,kills:0,own:[],look:{shirt:'s0',pants:'p0',hat:'h_kask',gls:'g0',skin:'k0',pack:'b0'}};
 try{const o=JSON.parse(localStorage.getItem('kn_prof')||'null');if(o){const lk=Object.assign({},PROF.look,o.look||{});Object.assign(PROF,o);PROF.look=lk;if(!Array.isArray(PROF.own))PROF.own=[];}}catch(e){}
 function saveProf(){try{localStorage.setItem('kn_prof',JSON.stringify(PROF));}catch(e){}}
+if(ABUSE){try{const k='kn_abuse_'+String(window.KN_ABUSE);if(!localStorage.getItem(k)){PROF.coins+=600;PROF.wins+=2;localStorage.setItem(k,'1');saveProf();setTimeout(()=>{try{feed('👑 ADMIN ABUSE hediyesi: 🪙 +600 para ve 🏆 +2 kupa!');}catch(e){}},1500);}}catch(e){}
+  document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('abuseBan');if(b)b.classList.remove('hidden');});const b0=document.getElementById('abuseBan');if(b0)b0.classList.remove('hidden');}
 function custItem(c,id){return CUST[c].it.find(x=>x[0]===id)||CUST[c].it[0];}
 function owns(it){if(it[5]==='adm')return isAdmin;return (it[3]===0&&it[4]===0)||PROF.own.includes(it[0]);}
 const ADMSET={shirt:'sA',pants:'pA',hat:'h_admin',gls:'gA',pack:'bA'};

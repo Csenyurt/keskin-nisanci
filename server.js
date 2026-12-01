@@ -31,7 +31,8 @@ const read = f => fs.readFileSync(path.join(DIR, f));
 let GAME = null;
 function gameHtml(ticket) {
   if (!GAME) GAME = read('game.html').toString();
-  return GAME.replace('<!--KN_NET-->', `<script>window.KN_TICKET=${JSON.stringify(ticket)};</script><script src="/kn-net.js"></script>`);
+  const ab = /^(1|evet|yes|true)$/i.test(process.env.ADMIN_ABUSE || '') ? (process.env.ADMIN_ABUSE_ID || 'abuse1') : '';
+  return GAME.replace('<!--KN_NET-->', `<script>window.KN_TICKET=${JSON.stringify(ticket)};window.KN_ABUSE=${JSON.stringify(ab)};</script><script src="/kn-net.js"></script>`);
 }
 
 // ---------------- biletler (her giriş için tek kullanımlık) ----------------
