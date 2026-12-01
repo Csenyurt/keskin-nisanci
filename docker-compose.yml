@@ -1,0 +1,20 @@
+services:
+  keskin-nisanci:
+    build: .
+    pull_policy: build
+    container_name: keskin-nisanci
+    restart: unless-stopped
+    environment:
+      - PORT=3020
+      - SAHIP_SIFIRLA=${SAHIP_SIFIRLA:-hayir}
+    volumes:
+      - keskin-veri:/app/data
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.keskin-nisanci.rule=Host(`ahmedoyun.cengizhansenyurt.cloud`)
+      - traefik.http.routers.keskin-nisanci.entrypoints=websecure
+      - traefik.http.routers.keskin-nisanci.tls.certresolver=letsencrypt
+      - traefik.http.services.keskin-nisanci.loadbalancer.server.port=3020
+
+volumes:
+  keskin-veri:

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Keskin Nişancı – Ahmet Oyun Dünyası</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:radial-gradient(circle at 50% 30%,#1d3557,#070d1a 70%);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card{width:100%;max-width:420px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:28px 24px;text-align:center;box-shadow:0 20px 60px #0008}
+  h1{margin:0 0 4px;font-size:30px;letter-spacing:3px}
+  .sub{color:#ffd25e;font-weight:700;margin-bottom:22px;letter-spacing:1px}
+  input{width:100%;font:inherit;font-size:20px;padding:14px;border-radius:12px;border:1px solid #ffffff44;background:#0b1428;color:#fff;text-align:center;outline:none}
+  input:focus{border-color:#ffd25e}
+  button{width:100%;margin-top:14px;font:inherit;font-size:20px;font-weight:800;letter-spacing:2px;padding:14px;border:0;border-radius:12px;background:linear-gradient(180deg,#ffd25e,#e0a420);color:#1a1200;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default}
+  #st{margin-top:18px;min-height:52px;font-size:17px;line-height:1.4}
+  .spin{display:inline-block;width:18px;height:18px;border:3px solid #ffffff44;border-top-color:#ffd25e;border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:6px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .hid{display:none}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+  <h1>🎯 KESKİN NİŞANCI</h1>
+  <div class="sub">AHMET OYUN DÜNYASI</div>
+  <div id="form" class="hid">
+    <input id="nm" maxlength="16" placeholder="İsmini yaz" autocomplete="off">
+    <button id="go">OYUNA GİR</button>
+  </div>
+  <div id="st"><span class="spin"></span>Bağlanılıyor…</div>
+</div></div>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  let dev=null;try{dev=localStorage.getItem('kn_dev');if(!dev){const a=new Uint8Array(24);crypto.getRandomValues(a);dev=Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('kn_dev',dev);}}catch(e){}
+  let saved='';try{saved=localStorage.getItem('kn_name')||'';}catch(e){}
+  $('nm').value=saved;
+  const st=(h)=>{$('st').innerHTML=h;};
+  if(!dev){st('Bu tarayıcı oyunu desteklemiyor (gizli sekme olabilir). Normal bir sekmede aç.');return;}
+  let ws=null,waiting=false,done=false;
+  function connect(name){
+    ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+    ws.onopen=()=>ws.send(JSON.stringify({t:'hello',dev,name:name||''}));
+    ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}
+      if(m.t==='ok'){done=true;st(m.first?'👑 Bu cihaz <b>sahip</b> olarak kaydedildi!<br>Oyuna giriliyor…':'✅ Onaylandı! Oyuna giriliyor…');setTimeout(()=>location.replace('/play?t='+encodeURIComponent(m.ticket)),m.first?1500:400);}
+      else if(m.t==='needname'){$('form').classList.remove('hid');st('İsmini yaz ve <b>OYUNA GİR</b>\'e bas.');$('nm').focus();try{ws.close();}catch(e){}}
+      else if(m.t==='wait'){waiting=true;st('<span class="spin"></span>İstek gönderildi.<br>Oyunun sahibinin <b>onay</b> vermesi bekleniyor…'+(m.ownerOnline?'':'<br><small style="color:#9fb3cf">Sahip şu an oyunda değil. O gelince isteğini görecek.</small>'));}
+      else if(m.t==='denied'){done=true;$('go').disabled=false;st(m.why==='ban'?'🚫 Bu oyundan banlandın.':'❌ İsteğin <b>reddedildi</b>.<br><small>İstersen tekrar deneyebilirsin.</small>');try{ws.close();}catch(e){}}
+    };
+    ws.onclose=()=>{if(waiting&&!done){waiting=false;$('go').disabled=false;st('Bağlantı koptu. Tekrar <b>OYUNA GİR</b>\'e bas.');}};
+  }
+  $('go').onclick=()=>{const n=$('nm').value.trim();if(!n){st('Önce ismini yaz 🙂');$('nm').focus();return;}
+    try{localStorage.setItem('kn_name',n);}catch(e){}
+    $('go').disabled=true;done=false;waiting=false;st('<span class="spin"></span>İstek gönderiliyor…');connect(n);};
+  $('nm').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click();});
+  connect('');
+})();
+</script>
+</body>
+</html>
