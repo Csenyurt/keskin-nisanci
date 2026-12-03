@@ -945,7 +945,7 @@ const keys={};let phase='ground',ads=false,reloading=0,cool=0,recoil=0,bob=0,fir
 let G={score:0,shots:0,hits:0,longest:0,time:300,running:false,paused:false};
 function maxHp(){if(inv.eq&&inv.eq.adm)return 500;return 100+4*(inv.eq?inv.eq.helmet:0)+3*(inv.eq?inv.eq.vest:0);}
 function dmgMul(){if(inv.eq.adm)return .1;return (1-.1*inv.eq.vest)*(1-.05*inv.eq.helmet);}
-function slotCap(){return inv.eq&&inv.eq.adm?10:[6,7,8,10][inv.eq?inv.eq.bag:0];}
+function slotCap(){return inv.eq&&inv.eq.adm?10:[8,9,10,10][inv.eq?inv.eq.bag:0];}
 function ammoTotal(){let t=0;for(const k in inv.ammo)t+=inv.ammo[k];return t;}
 function ammoCap(){return inv.eq.adm?99999:250+150*inv.eq.bag;}
 function medCap(){return inv.eq.adm?99:4+2*inv.eq.bag;}
