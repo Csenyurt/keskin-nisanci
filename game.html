@@ -477,6 +477,11 @@ function targetTex(){
   const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;
 }
 // kutu yüzeylerinde dokuyu boyuta göre tekrarlat (bulanık/uzamış doku olmasın)
+const TEXL=new THREE.TextureLoader(),TEXC={};
+function ptex(name,rx,ry,srgb){const k=name+'|'+rx+'|'+ry;if(TEXC[k])return TEXC[k];const t=TEXL.load('/tex/'+name+'.jpg');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);if(srgb)t.encoding=THREE.sRGBEncoding;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.userData.keep=true;return TEXC[k]=t;}
+// gerçek fotoğraf dokulu malzeme (renk + yüzey kabartısı + pürüzlülük); çok düşük grafikte sadece renk
+function pmat(base,rx,ry,o={}){if(ULTRA())return SMat(Object.assign({map:ptex(base+'_c',rx,ry,true)},o));
+  return SMat(Object.assign({map:ptex(base+'_c',rx,ry,true),normalMap:ptex(base+'_n',rx,ry,false),normalScale:new THREE.Vector2(1,1),roughnessMap:ptex(base+'_r',rx,ry,false),roughness:1,metalness:0},o));}
 function boxUV(geo,w,h,d,tile){const uv=geo.attributes.uv;const dims=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];for(let f=0;f<6;f++)for(let v=0;v<4;v++){const i=f*4+v;uv.setXY(i,uv.getX(i)*dims[f][0]/tile,uv.getY(i)*dims[f][1]/tile);}uv.needsUpdate=true;}
 
 // ---------------- DÜNYA ----------------
@@ -489,7 +494,7 @@ function addBox(w,h,d,x,y,z,m,opt={}){
   if(opt.col!==false){const c=Math.abs(Math.cos(opt.ry||0)),s=Math.abs(Math.sin(opt.ry||0));const hw=(w*c+d*s)/2,hd=(w*s+d*c)/2;colliders.push({x0:x-hw,x1:x+hw,z0:z-hd,z1:z+hd,bot:y-h/2,top:y+h/2});}
   return me;
 }
-function disposeScene(){GMAT=null;dinoG=null;meChar=null;ctl=null;ctlBy=null;homeG=null;try{$('ctlBar').classList.add('hidden');$('ctlMe').classList.add('hidden');}catch(e){}scene.remove(camera);scene.remove(chr);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose();});}});}
+function disposeScene(){GMAT=null;dinoG=null;meChar=null;ctl=null;ctlBy=null;homeG=null;try{$('ctlBar').classList.add('hidden');$('ctlMe').classList.add('hidden');}catch(e){}scene.remove(camera);scene.remove(chr);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map&&!m.map.userData.keep)m.map.dispose();m.dispose();});}});}
 let keepOut=[];
 function freeSpot(x,z,pad){return !colliders.some(c=>c.bot<1.5&&x>c.x0-pad&&x<c.x1+pad&&z>c.z0-pad&&z<c.z1+pad)&&!keepOut.some(k=>Math.hypot(x-k.x,z-k.z)<k.r+pad*.3);}
 
@@ -524,7 +529,9 @@ function buildWorld(m){
   M.wall=SMat({map:canvasTex(m.wall,{bricks:m.bricks,planks:m.planks,v:30}).map,roughness:.9});
   M.roof=SMat({map:canvasTex(m.roof,{blot:80,v:30,planks:m.id==='snow'||m.id==='forest'}).map,roughness:.9});
   {const pal=['#c9b79c','#a7c4c9','#d6a48c','#b9c49a','#e0d6c2','#9a8f86','#c4a3b8','#e6c27a'];const p1=pick(pal),p2=pick(pal.filter(x=>x!==p1));
-   M.walls=[M.wall,SMat({map:canvasTex(p1,{bricks:Math.random()<.5,v:26}).map,roughness:.9}),SMat({map:canvasTex(p2,{planks:Math.random()<.5,v:26}).map,roughness:.9})];
+   // tuğla: doku 1.2 m x 0.6 m; sıva: 2 m x 2 m (duvarlarda 1 uv = 3 m)
+   const brickM=pmat('brick',2.5,5),pl1=pmat('plaster',1.5,1.5,{color:LIN(p1)}),pl2=pmat('plaster',1.5,1.5,{color:LIN(p2)});
+   M.walls=[M.wall,brickM,pl1,pl2,brickM];
    M.roofs=[M.roof,SMat({map:canvasTex('#7a3b2e',{planks:true,v:30}).map,roughness:.85}),SMat({map:canvasTex('#3e4d5c',{planks:true,v:24}).map,roughness:.85})];
    M.metal=SMat({map:canvasTex('#8d949a',{vplanks:true,v:22}).map,roughness:.55,metalness:.45});}
   M.floor=SMat({map:canvasTex('#7a5a3a',{vplanks:true,v:26}).map,roughness:.8});
@@ -545,6 +552,14 @@ function buildWorld(m){
     if(c.td<c.t.r+40&&!stationsL.some(st=>st.town===c.t)&&Math.random()<.5){station(c.x,c.z,m);stationsL[stationsL.length-1].town=c.t;continue;}
     if(hc<maxH&&Math.random()<.02){house(c.x,c.z,m);hc++;}
   }
+  // yollar: kasabaların ortasından geçen caddeler + kasabaları birbirine bağlayan yollar (sokak ızgarasının boşluklarında)
+  {const RW=6,roadM=pmat('road',1,1,{roughness:1});const G0=-HALF+34+12,mid=v=>G0+Math.round((v-G0)/24)*24;let ry=.02;
+   const strip=(x0,z0,x1,z1)=>{const L=Math.hypot(x1-x0,z1-z0);if(L<1)return;const g=new THREE.PlaneGeometry(RW,L);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,uv.getY(i)*L/RW);
+     const r=new THREE.Mesh(g,roadM);r.rotation.x=-Math.PI/2;r.rotation.z=x1!==x0?Math.PI/2:0;r.position.set((x0+x1)/2,ry,(z0+z1)/2);ry+=.0015;if(ry>.05)ry=.02;r.receiveShadow=true;scene.add(r);};
+   const cl=v=>Math.max(-HALF+6,Math.min(HALF-6,v));
+   towns.forEach(t=>{t.rx=mid(t.x);t.rz=mid(t.z);const e=t.r+30;strip(cl(t.x-e),t.rz,cl(t.x+e),t.rz);strip(t.rx,cl(t.z-e),t.rx,cl(t.z+e));});
+   const done=new Set();towns.forEach((a,i)=>{let bj=-1,bd=1e9;towns.forEach((b,j)=>{if(j===i)return;const d2=Math.hypot(a.x-b.x,a.z-b.z);if(d2<bd&&!done.has(Math.min(i,j)+'-'+Math.max(i,j))){bd=d2;bj=j;}});if(bj<0)return;done.add(Math.min(i,bj)+'-'+Math.max(i,bj));
+     const b=towns[bj];strip(a.rx,a.rz,b.rx,a.rz);strip(b.rx,a.rz,b.rx,b.rz);});}
   // arabalar
   stationsL.forEach(st=>makeCar(st.x+R(-1,1),st.z+5.3,Math.PI/2+R(-.2,.2)));
   for(let i=0,k=0;i<Math.max(3,Math.min(14,Math.round(towns.length*.7)))&&k<600;k++){const t=pick(towns);const x=t.x+R(-t.r-25,t.r+25),z=t.z+R(-t.r-25,t.r+25);if(Math.abs(x)<HALF-6&&Math.abs(z)<HALF-6&&freeSpot(x,z,3.2)){makeCar(x,z,R(0,6.28));i++;}}

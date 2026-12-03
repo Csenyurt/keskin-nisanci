@@ -53,6 +53,8 @@ const server = http.createServer((req, res) => {
       tk.html = true;
       return send(200, 'text/html; charset=utf-8', gameHtml(t));
     }
+    const tm = u.pathname.match(/^\/tex\/([a-z0-9_]+\.jpg)$/);
+    if (tm) { let b; try { b = read('tex/' + tm[1]); } catch (e) { return send(404, 'text/plain', 'Yok'); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' }); return res.end(b); }
     if (u.pathname === '/saglik') return send(200, 'text/plain', 'ok');
     send(404, 'text/plain; charset=utf-8', 'Bulunamadı');
   } catch (e) { console.error(e); send(500, 'text/plain', 'Hata'); }
