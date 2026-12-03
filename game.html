@@ -245,6 +245,7 @@ a.btn{display:inline-block;text-decoration:none;text-align:center;box-sizing:bor
     <div class="prow" style="margin-top:14px"><button class="btn" id="pCreate">PARTİ KUR</button></div>
     <div style="color:#9fb3cf;margin:10px 0 6px">ya da arkadaşının parti kodunu gir</div>
     <div class="prow"><input id="pCodeIn" maxlength="6" placeholder="KOD"><button class="btn" id="pJoin" style="min-width:140px">KATIL</button></div>
+    <div id="pRooms" class="hidden" style="margin-top:16px;text-align:left"></div>
   </div>
   <div id="pStep2" class="hidden" style="width:100%;text-align:center">
     <div style="color:#9fb3cf">Parti kodu — arkadaşlarına söyle</div><div class="pcode" id="pCode">-----</div>
@@ -322,6 +323,7 @@ a.btn{display:inline-block;text-decoration:none;text-align:center;box-sizing:bor
  <div class="ahead">⚙️ YÖNETİCİ PANELİ<button class="ax" id="aClose">✕</button></div>
  <div id="aPin" class="hidden"><div style="font-size:18px;margin-bottom:10px">Panel şifresini gir</div><input id="aPinIn" type="password" autocomplete="off"><div><button class="btn" id="aPinOk" style="min-width:160px">AÇ</button></div><div id="aPinErr"></div></div>
  <div id="aBody">
+  <div id="ownSec"></div>
   <div class="asec">🎮 HERKESİ YÖNET <small>(oyun sırasında · istediğin kişinin yerine geç)</small></div><div id="ctlList"></div>
   <div class="asec">🎮 OYUN AYARLARI <small>(yeni oyunda geçerli)</small></div>
   <div class="arow"><span>Bot sayısı</span><input type="range" id="cBots" min="1" max="100"><b id="vBots"></b></div>
@@ -1317,7 +1319,7 @@ const RCH='abcdefghjkmnpqrstuvwxyz23456789';
 function genCode(){let c='';for(let i=0;i<5;i++)c+=RCH[Math.floor(Math.random()*RCH.length)];return c;}
 function pStatus(t){$('pStatus').textContent=t||'';}
 function myName(){let n=($('pName').value||'').trim().replace(/[^\p{L}\p{N} _-]/gu,'').slice(0,14);if(!n)n='Oyuncu'+Math.floor(R(10,99));try{localStorage.setItem('kn_name',n);}catch(e){}return n;}
-function showParty(){['menu','vote','loading','end'].forEach(id=>$(id).classList.add('hidden'));$('partyS').classList.remove('hidden');
+function showParty(){setTimeout(watchRooms,50);['menu','vote','loading','end'].forEach(id=>$(id).classList.add('hidden'));$('partyS').classList.remove('hidden');
   $('pStep1').classList.toggle('hidden',!!party);$('pStep2').classList.toggle('hidden',!party);$('pBack').classList.toggle('hidden',!!party);
   if(!$('pName').value){let n='';try{n=localStorage.getItem('kn_name')||'';}catch(e){}$('pName').value=n;}
   if(!party)pStatus(room?'':'Sunucuya bağlanılıyor…');
@@ -1394,15 +1396,15 @@ let lastHostSeen=0;
 function partySync(dt){
   if(!PR||!party||!party.started)return;const now=performance.now();const peers=PR.peers()||[];const me=peers.find(p=>p.sameTab);const myPeer=me?me.peer:null;
   if(now-party.lastSend>100){party.lastSend=now;const w=curW();
-    party.myPeer=myPeer;const pr={gid:party.gid,adm:isAdmin?1:0,ctl:ctl&&ctl.kind==='rem'&&isOwnerU?[ctl.ref.peer,+P.pos.x.toFixed(2),+P.pos.z.toFixed(2),+P.yaw.toFixed(2),+P.pitch.toFixed(2)]:null,n:party.name,tm:party.tm|0,dn:dinoMode?1:0,fun:isAdmin?Object.entries(funMap).slice(0,12):null,dsw:party.dsw|0,frz:freezeAll?1:0,st:P.alive?phase:'dead',p:ctl?[+ctl.home.x.toFixed(1),+(ctl.home.y-P.eye).toFixed(2),+ctl.home.z.toFixed(1),+ctl.hy.toFixed(2)]:[+P.pos.x.toFixed(1),+(P.pos.y-P.eye).toFixed(2),+P.pos.z.toFixed(1),+P.yaw.toFixed(2)],sn:stance==='prone'?2:stance==='crouch'?1:0,hp:Math.round(P.hp),al:P.alive?1:0,w:w?WI[w.type]:-1,
+    party.myPeer=myPeer;const pr={gid:party.gid,boss:party.bossReq||null,adm:isAdmin?1:0,ctl:ctl&&ctl.kind==='rem'&&isOwnerU?[ctl.ref.peer,+P.pos.x.toFixed(2),+P.pos.z.toFixed(2),+P.yaw.toFixed(2),+P.pitch.toFixed(2)]:null,n:party.name,tm:party.tm|0,dn:dinoMode?1:0,fun:isAdmin?Object.entries(funMap).slice(0,12):null,dsw:party.dsw|0,frz:freezeAll?1:0,st:P.alive?phase:'dead',p:ctl?[+ctl.home.x.toFixed(1),+(ctl.home.y-P.eye).toFixed(2),+ctl.home.z.toFixed(1),+ctl.hy.toFixed(2)]:[+P.pos.x.toFixed(1),+(P.pos.y-P.eye).toFixed(2),+P.pos.z.toFixed(1),+P.yaw.toFixed(2)],sn:stance==='prone'?2:stance==='crouch'?1:0,hp:Math.round(P.hp),al:P.alive?1:0,w:w?WI[w.type]:-1,
       car:driving?[cars.indexOf(driving),+driving.g.position.x.toFixed(1),+driving.g.position.z.toFixed(1),+driving.yaw.toFixed(2)]:null,hits:party.myHits.slice(-24),fl:(party.myFl||[]).slice(-3),rv:(party.myRev||[]).slice(-4),tk:party.myTk.slice(-220),sh:party.lastShot,k:kills,lk:lookStr()};
-    if(party.host){const BC=30,nb=bots.length,bo=(party.bco|0)<nb?(party.bco|0):0;party.bco=bo+BC;pr.bo=bo;pr.bc=bots.filter(b=>b.car).slice(0,14).map(b=>[cars.indexOf(b.car),+b.car.g.position.x.toFixed(1),+b.car.g.position.z.toFixed(1),+b.car.yaw.toFixed(2)]);pr.bots=bots.slice(bo,bo+BC).map(b=>[+b.pos.x.toFixed(1),+b.pos.y.toFixed(1),+b.pos.z.toFixed(1),+b.yaw.toFixed(2),(b.alive?1:0)|(b.state==='plane'||b.car?2:0)|(b.team==='A'?16:0)|(b.state==='chute'?4:0)|(b.state==='fall'?8:0),b.weapon?WI[b.weapon]:-1,b.name]);pr.bsh=party.bsh.slice(-6);pr.bh=party.bh.slice(-10);}
+    if(party.host){const BC=30,nb=bots.length,bo=(party.bco|0)<nb?(party.bco|0):0;party.bco=bo+BC;pr.bo=bo;pr.bc=bots.filter(b=>b.car).slice(0,14).map(b=>[cars.indexOf(b.car),+b.car.g.position.x.toFixed(1),+b.car.g.position.z.toFixed(1),+b.car.yaw.toFixed(2)]);pr.bots=bots.slice(bo,bo+BC).map(b=>[+b.pos.x.toFixed(1),+b.pos.y.toFixed(1),+b.pos.z.toFixed(1),+b.yaw.toFixed(2),(b.alive?1:0)|(b.state==='plane'||b.car?2:0)|(b.team==='A'?16:0)|(b.boss?32:0)|(b.state==='chute'?4:0)|(b.state==='fall'?8:0),b.weapon?WI[b.weapon]:-1,b.name]);pr.bsh=party.bsh.slice(-6);pr.bh=party.bh.slice(-10);}
     let js=JSON.stringify(pr);if(js.length>3800){pr.tk=party.myTk.slice(-100);pr.hits=party.myHits.slice(-5);if(pr.bh)pr.bh=party.bh.slice(-5);if(pr.bsh)pr.bsh=party.bsh.slice(-3);js=JSON.stringify(pr);if(js.length>3950){pr.tk=party.myTk.slice(-30);}}
     PR.presence(pr).catch(()=>{});}
   const funAgg={};for(const pe of peers){const pr=pe.presence;if(pe.sameTab||!pr||!Array.isArray(pr.fun)||!peAdm(pe))continue;for(const e of pr.fun)if(Array.isArray(e)&&funType(e[1]))funAgg[e[0]]=e[1];}
   if(isAdmin)Object.assign(funAgg,funMap);myFun=funType(myPeer&&funAgg[myPeer]);applyFunSelf();
   const seenP=new Set();frozenByAdmin=peers.some(pe=>!pe.sameTab&&pe.presence&&pe.presence.frz===1&&pe.presence.gid===party.gid&&peAdm(pe));
-  for(const pe of peers){if(pe.sameTab||pe.kind!=='viewer')continue;const pp=pe.presence;if(!pp||pp.gid!==party.gid)continue;seenP.add(pe.peer);if(Array.isArray(pp.ctl)&&pp.ctl[0]===myPeer&&isOwnerId(pe.by)&&!isOwnerU)ctlBy={t:now,x:+pp.ctl[1]||0,z:+pp.ctl[2]||0,yaw:+pp.ctl[3]||0,pitch:+pp.ctl[4]||0};
+  for(const pe of peers){if(pe.sameTab||pe.kind!=='viewer')continue;const pp=pe.presence;if(!pp||pp.gid!==party.gid)continue;seenP.add(pe.peer);if(party.host&&Array.isArray(pp.boss)&&isOwnerId(pe.by)&&(+pp.boss[0]||0)>(bossSeen[pe.peer]||0)){bossSeen[pe.peer]=+pp.boss[0];spawnBoss(+pp.boss[1]||0,+pp.boss[2]||0);}if(Array.isArray(pp.ctl)&&pp.ctl[0]===myPeer&&isOwnerId(pe.by)&&!isOwnerU)ctlBy={t:now,x:+pp.ctl[1]||0,z:+pp.ctl[2]||0,yaw:+pp.ctl[3]||0,pitch:+pp.ctl[4]||0};
     if(Array.isArray(pp.tk))for(const id of pp.tk){if(party.takenSeen.has(id))continue;party.takenSeen.add(id);const it=items.find(i=>i.id===id);if(it){scene.remove(it.g);items.splice(items.indexOf(it),1);}}
     if(Array.isArray(pp.hits))for(const h of pp.hits){const key=pe.peer+':'+h[0];if(party.seen.has(key))continue;party.seen.add(key);
       if(h[1]===myPeer){if(!isMate(pp.tm|0))damagePlayer(+h[2]||0,{name:String(pp.n||'Oyuncu'),alive:true});}
@@ -1442,7 +1444,7 @@ function partySync(dt){
 }
 function syncBotVis(arr,dt,now){const vis=party.botVis;
   for(let i=0;i<arr.length;i++){const a=arr[i];if(!Array.isArray(a))continue;let v=vis[i];
-    if(!v){v=soldierFrom('#4b5a3a','#3a3f33',null,null);v.i=i;v.name=String(a[6]||'Bot');v.meshes.forEach(m=>m.userData.bv=v);v.pos.set(a[0],a[1],a[2]);vis[i]=v;}
+    if(!v){const bs=((a[4]|0)&32)!==0;v=soldierFrom(bs?'#5a1010':'#4b5a3a',bs?'#1e0808':'#3a3f33',null,null);v.i=i;v.name=String(a[6]||'Bot');if(bs){v.g.scale.set(1.75,1.75,1.75);const tg=nameTag('👹 BOSS','#ff4040',true);tg.position.y=2.3;v.g.add(tg);}v.meshes.forEach(m=>m.userData.bv=v);v.pos.set(a[0],a[1],a[2]);vis[i]=v;}
     v.tp.set(a[0],a[1],a[2]);v.ty=a[3];const f=a[4]|0;const was=v.alive;v.alive=!!(f&1);
     if(was&&!v.alive){const lh=party.botHitT[i];if(lh&&now-lh<1600){kills++;$('score').textContent=kills;const dd=party.botHitD[i]||0;if(dd>G.longest)G.longest=dd;feed('☠️ SEN ➜ '+v.name);}else feed('☠️ '+v.name+' elendi');}
     v.pl=!!(f&2);v.tA=!!(f&16);v.g.visible=!v.pl&&(v.pos.x-camera.position.x)**2+(v.pos.z-camera.position.z)**2<botVD()**2;setGunVis(v,v.alive?a[5]:-1);animSoldier(v,dt,(f&4)?'chute':(f&8)?'fall':'ground',0);}}
@@ -1561,6 +1563,13 @@ $('mParty').onclick=()=>{ac();showParty();};$('mChar').onclick=openChar;$('chAdm
 $('pBack').onclick=()=>{$('partyS').classList.add('hidden');show('menu');};
 $('pCreate').onclick=()=>{ac();partyJoin(genCode(),true);};
 $('pJoin').onclick=()=>{ac();partyJoin($('pCodeIn').value,false);};
+let roomsIv=null;
+async function renderRooms(){const box=$('pRooms');if(!box)return;const vis=!$('partyS').classList.contains('hidden')&&!party&&isOwnerU&&window.KN;box.classList.toggle('hidden',!vis);if(!vis){clearInterval(roomsIv);roomsIv=null;return;}
+  const L=await window.KN.rooms();const esc=t=>String(t).replace(/[<>&"']/g,'');
+  box.innerHTML='<div style="color:#ffd25e;font-weight:800;margin-bottom:6px">👑 AÇIK PARTİLER <small style="color:#9fb3cf;font-weight:400">(sadece sen görürsün)</small></div>'+(L.length?L.map(r=>`<div class="arow" style="gap:8px"><span><b>${esc(r.code).toUpperCase()}</b> · ${r.st==='game'?'🎮 oyunda':'🛋️ lobide'} · ${r.n} kişi<br><small style="color:#9fb3cf">Kuran: ${esc(r.host)} · ${r.names.map(esc).join(', ')}</small></span><span style="display:flex;gap:6px"><button class="bb use" data-jr="${esc(r.code)}">KATIL</button><button class="bb drop" data-er="${esc(r.room)}">🛑 SONLANDIR</button></span></div>`).join(''):'<div style="color:#9fb3cf;font-size:13px">Şu an açık parti yok.</div>');
+  box.querySelectorAll('[data-jr]').forEach(e=>e.onclick=()=>{ac();partyJoin(e.dataset.jr,false);});
+  box.querySelectorAll('[data-er]').forEach(e=>e.onclick=()=>{window.KN.endRoom(e.dataset.er);e.closest('.arow').remove();});}
+function watchRooms(){if(roomsIv)return;renderRooms();roomsIv=setInterval(renderRooms,3000);}
 $('pStart').onclick=()=>{ac();hostStartVote();};
 $('pLeave').onclick=partyLeave;
 $('eParty').onclick=()=>{$('end').classList.add('hidden');showParty();};
@@ -1729,7 +1738,13 @@ function renderAdmin(){
 }
 document.querySelectorAll('#admin .tg').forEach(t=>t.onclick=()=>{CFG[t.dataset.k]=!CFG[t.dataset.k];saveCfg();renderAdmin();});
 $('cBots').oninput=e=>{CFG.bots=+e.target.value;saveCfg();renderAdmin();};
-function openAdmin(){if(!isAdmin||banned)return;if(G.running){panelOpen=true;firing=false;try{if(locked)document.exitPointerLock();}catch(e){}}
+function renderOwnSec(){const box=$('ownSec');if(!box)return;if(!isOwnerU||!window.KN){box.innerHTML='';return;}
+  box.innerHTML=`<div class="asec">👑 SAHİP ÖZEL</div>
+  <div class="arow"><span>👑 Admin Abuse <small style="color:#9fb3cf">(2x silah · 4x ödül · +600 para +2 kupa)</small></span><button class="bb ${ABUSE?'drop':'use'}" id="oAbuse">${ABUSE?'⏹ KAPAT':'▶️ AÇ'}</button></div>
+  <div class="arow"><span>👹 BOSS çağır <small style="color:#9fb3cf">(oyun sırasında · seni hedef almaz)</small></span><button class="bb use" id="oBoss">👹 ÇAĞIR</button></div>`;
+  $('oAbuse').onclick=()=>{window.KN.setAbuse(!ABUSE);$('oAbuse').textContent='…';};
+  $('oBoss').onclick=()=>{callBoss();};}
+function openAdmin(){if(!isAdmin||banned)return;setTimeout(renderOwnSec,0);if(G.running){panelOpen=true;firing=false;try{if(locked)document.exitPointerLock();}catch(e){}}
   $('admin').classList.remove('hidden');$('aMsg').textContent='';$('aPinSet').value='';renderBanList();renderFunList();renderCtlList();
   const need=false;$('aPin').classList.toggle('hidden',!need);$('aBody').classList.toggle('hidden',!!need);if(need){$('aPinIn').value='';$('aPinErr').textContent='';}renderAdmin();}
 function closeAdmin(){$('admin').classList.add('hidden');panelOpen=false;if(G.running&&!isTouch&&!locked&&!cursorMode){$('pTitle').textContent='DEVAM ETMEK İÇİN';$('pause').classList.remove('hidden');}}
@@ -1774,12 +1789,18 @@ const CUST={
  skin:{n:'🙂 Ten',it:[['k0','Buğday','#c99a78',0,0],['k1','Açık','#f0c8a8',0,0],['k2','Esmer','#8d5a3b',0,0],['k3','Koyu','#5a3a26',0,0]]},
  pack:{n:'🎒 Çanta',it:[['b0','Kahverengi','#5a4a33',0,0],['b1','Siyah','#1d1f24',40,0],['b2','Yeşil','#3c5229',40,0],['b3','Kırmızı','#9a2a2a',80,0],['b4','Altın','#d9a43a',300,2],['bA','👑 Admin Çantası','#e0ae22',0,0,'adm']]}};
 const CCATS=['shirt','pants','hat','gls','skin','pack'];
-const ABUSE=!!window.KN_ABUSE;
+let ABUSE=!!window.KN_ABUSE;
 let PROF={coins:0,wins:0,games:0,kills:0,own:[],look:{shirt:'s0',pants:'p0',hat:'h_kask',gls:'g0',skin:'k0',pack:'b0'}};
 try{const o=JSON.parse(localStorage.getItem('kn_prof')||'null');if(o){const lk=Object.assign({},PROF.look,o.look||{});Object.assign(PROF,o);PROF.look=lk;if(!Array.isArray(PROF.own))PROF.own=[];}}catch(e){}
 function saveProf(){try{localStorage.setItem('kn_prof',JSON.stringify(PROF));}catch(e){}}
-if(ABUSE){try{const k='kn_abuse_'+String(window.KN_ABUSE);if(!localStorage.getItem(k)){PROF.coins+=600;PROF.wins+=2;localStorage.setItem(k,'1');saveProf();setTimeout(()=>{try{feed('👑 ADMIN ABUSE hediyesi: 🪙 +600 para ve 🏆 +2 kupa!');}catch(e){}},1500);}}catch(e){}
-  document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('abuseBan');if(b)b.classList.remove('hidden');});const b0=document.getElementById('abuseBan');if(b0)b0.classList.remove('hidden');}
+function applyAbuse(id,live){ABUSE=!!id;const b0=document.getElementById('abuseBan');if(b0)b0.classList.toggle('hidden',!ABUSE);
+  if(ABUSE){try{const k='kn_abuse_'+String(id);if(!localStorage.getItem(k)){PROF.coins+=600;PROF.wins+=2;localStorage.setItem(k,'1');saveProf();setTimeout(()=>{try{feed('👑 ADMIN ABUSE hediyesi: 🪙 +600 para ve 🏆 +2 kupa!');}catch(e){}},live?200:1500);}}catch(e){}}
+  if(live){try{feed(ABUSE?'👑 ADMIN ABUSE BAŞLADI! Silahlar 2x, ödüller 4x':'Admin Abuse bitti');}catch(e){}knToast(ABUSE?'👑 ADMIN ABUSE BAŞLADI!':'Admin Abuse bitti');}
+  try{if(typeof renderOwnSec==='function')renderOwnSec();}catch(e){}}
+function knToast(t){const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:99998;background:rgba(10,15,30,.92);border:2px solid #ffd25e;color:#ffd25e;font:800 24px system-ui,sans-serif;padding:16px 26px;border-radius:16px;text-align:center;pointer-events:none';document.body.appendChild(d);setTimeout(()=>d.remove(),3200);}
+applyAbuse(window.KN_ABUSE||'',false);
+if(window.KN){window.KN.onAbuse=id=>applyAbuse(id,true);
+  window.KN.onRoomEnd=room=>{if(party&&('kn-'+party.code)===room){const inGame=G.running;PR=null;party=null;if(inGame)cleanupGame();$('partyS').classList.add('hidden');show('menu');knToast('👑 Admin bu partiyi sonlandırdı');}};}
 function custItem(c,id){return CUST[c].it.find(x=>x[0]===id)||CUST[c].it[0];}
 function owns(it){if(it[5]==='adm')return isAdmin;return (it[3]===0&&it[4]===0)||PROF.own.includes(it[0]);}
 const ADMSET={shirt:'sA',pants:'pA',hat:'h_admin',gls:'gA',pack:'bA'};
@@ -1886,6 +1907,18 @@ function makeSoldier(c1,c2){
   P_.legL=limb(-.13,.9,.18,.86,pants);P_.legR=limb(.13,.9,.18,.86,pants);P_.armL=limb(-.33,1.48,.15,.6,camo);P_.armR=limb(.33,1.48,.15,.6,camo);
   return {g,parts:P_};
 }
+let bossSeq=0;const bossSeen={};
+function callBoss(){if(!isOwnerU)return;if(!G.running||GM!=='bots'){knToast('👹 Boss sadece oyun sırasında çağrılabilir');return;}
+  const x=P.pos.x-Math.sin(P.yaw)*18,z=P.pos.z-Math.cos(P.yaw)*18;
+  if(!party||party.host){spawnBoss(x,z);}else{bossSeq++;party.bossReq=[bossSeq,+x.toFixed(1),+z.toFixed(1)];feed('👹 Boss çağrıldı!');}
+  closeAdmin();}
+function spawnBoss(x,z){x=Math.max(-HALF+6,Math.min(HALF-6,x));z=Math.max(-HALF+6,Math.min(HALF-6,z));
+  const s=makeSoldier('#5a1010','#1e0808');s.g.scale.set(1.75,1.75,1.75);
+  const b={name:'👹 BOSS',boss:true,g:s.g,p:s.parts,hp:2500,maxHp:2500,state:'ground',jt:0,pos:new THREE.Vector3(x,floorAt(x,z,30),z),vy:0,yaw:0,weapon:null,gun:null,cool:0,burst:0,blen:6,mag:0,res:0,reloadT:0,pending:null,target:null,react:0,lostT:0,path:[],goal:null,stuckT:0,last:new THREE.Vector3(),stucks:0,scanT:0,wait:0,alive:true,deadT:0,noWeapT:0,walk:0,land:null,meshes:[],ns:0};
+  s.g.position.copy(b.pos);scene.add(s.g);const tag=nameTag('👹 BOSS','#ff4040',true);tag.position.y=2.3;s.g.add(tag);
+  [s.parts.torso,s.parts.pack,s.parts.head,s.parts.helm,s.parts.legL.me,s.parts.legR.me,s.parts.armL.me,s.parts.armR.me].forEach(m=>{m.userData.bot=b;b.meshes.push(m);});
+  s.parts.head.userData.head=true;s.parts.helm.userData.head=true;giveBotWeapon(b,'lmg');b.res=99999;bots.push(b);alive++;
+  feed('👹 <b>BOSS</b> geldi! Çok güçlü, dikkat!');knToast('👹 BOSS GELDİ!');try{gunshot('big',1,30,'admin');}catch(e){}}
 function spawnBots(n){
   const nm=party?0:Math.max(0,Math.min(3,CFG.mates|0));n+=nm;
   bots=[];botMeshes=[];const names=BOTNAMES.slice().sort(()=>Math.random()-.5);
@@ -1906,6 +1939,9 @@ function pathTo(b,x,z,h){b.path=[];const inH=hh=>b.pos.x>hh.x0&&b.pos.x<hh.x1&&b
 function botGoal(b){
   b.toZone=false;
   if(b.goal&&b.goal.claimed===b)b.goal.claimed=null;b.goal=null;
+  if(b.boss){const T=[];if(P.alive&&!isOwnerU&&!CFG.passive)T.push(P.pos);if(party&&party.remotes)for(const r of party.remotes.values())if(r.alive&&!isOwnerId(r.by))T.push(r.g.position);
+    let best=null,bd=1e9;for(const p of T){const d2=Math.hypot(p.x-b.pos.x,p.z-b.pos.z);if(d2<bd){bd=d2;best=p;}}
+    if(best){pathTo(b,best.x+R(-6,6),best.z+R(-6,6),null);return;}}
   if(b.team==='A'&&b.weapon&&P.alive&&(phase==='ground'||phase==='drive')&&Math.hypot(P.pos.x-b.pos.x,P.pos.z-b.pos.z)>28){pathTo(b,P.pos.x+R(-7,7),P.pos.z+R(-7,7),null);return;}
   if(b.weapon&&b.res<WEAP[b.weapon].mag){const at=WEAP[b.weapon].ammo;let best=null,bd=30;for(const it of items){if(it.kind!=='a'||it.type!==at||it.claimed||it.up)continue;const dd=Math.hypot(it.g.position.x-b.pos.x,it.g.position.z-b.pos.z);if(dd<bd){bd=dd;best=it;}}
     if(best){best.claimed=b;b.goal=best;pathTo(b,best.g.position.x,best.g.position.z,best.house);return;}}
@@ -1931,10 +1967,10 @@ function botScan(b){
   b.melee=!b.weapon||(b.mag<=0&&b.res<=0&&!(b.reloadT>0));
   if(Z&&!b.target&&!b.toZone){const out=Math.hypot(b.pos.x-Z.cx,b.pos.z-Z.cz)>Z.r-8,outT=Z.st!=='done'&&Math.hypot(b.pos.x-Z.tx,b.pos.z-Z.tz)>Z.tr-5;
     if(out||outT){b.toZone=true;const ccx=out?Z.cx:Z.tx,ccz=out?Z.cz:Z.tz,cr=Math.max(2,(out?Z.r:Z.tr)*.55);const a=R(0,6.28),o=R(0,cr);if(b.goal&&b.goal.claimed===b)b.goal.claimed=null;b.goal=null;pathTo(b,ccx+Math.cos(a)*o,ccz+Math.sin(a)*o,null);}}
-  const cands=[];if(P.alive&&!CFG.passive&&b.team!=='A'&&(phase==='ground'||phase==='drive'))cands.push('player');for(const o of bots)if(o!==b&&o.alive&&o.state==='ground'&&!o.ctl&&!(b.team==='A'&&o.team==='A'))cands.push(o);if(party&&party.remotes)for(const r of party.remotes.values())if(r.alive&&r.onGround)cands.push(r);
-  const list=[];for(const c of cands){const tp=tPos(c);const dx=tp.x-b.pos.x,dz=tp.z-b.pos.z,dist=Math.hypot(dx,dz);if(dist>(b.melee?14:Math.min(120,BRANGE[b.weapon]*.6)))continue;
+  const cands=[];if(P.alive&&!CFG.passive&&b.team!=='A'&&!(b.boss&&isOwnerU)&&(phase==='ground'||phase==='drive'))cands.push('player');for(const o of bots)if(o!==b&&o.alive&&o.state==='ground'&&!o.ctl&&!(b.team==='A'&&o.team==='A'))cands.push(o);if(party&&party.remotes)for(const r of party.remotes.values())if(r.alive&&r.onGround&&!(b.boss&&isOwnerId(r.by)))cands.push(r);
+  const list=[];for(const c of cands){const tp=tPos(c);const dx=tp.x-b.pos.x,dz=tp.z-b.pos.z,dist=Math.hypot(dx,dz);if(dist>(b.boss?160:b.melee?14:Math.min(120,BRANGE[b.weapon]*.6)))continue;
     const ang=Math.abs(angD(Math.atan2(-dx,-dz),b.yaw));if(dist>25&&ang>1.4&&c!==b.aggro&&c!==b.target)continue;
-    if(c==='player'&&dist>30&&stance==='prone'&&Math.random()<.7)continue;if(c==='player'&&dist>55&&stance==='crouch'&&Math.random()<.45)continue;if(dist>60&&Math.random()<.4)continue;list.push({c,tp,dist,k:dist*(c==='player'?.55:1)});}
+    if(c==='player'&&dist>30&&stance==='prone'&&Math.random()<.7)continue;if(c==='player'&&dist>55&&stance==='crouch'&&Math.random()<.45)continue;if(!b.boss&&dist>60&&Math.random()<.4)continue;list.push({c,tp,dist,k:dist*(c==='player'?.55:1)});}
   list.sort((a,b2)=>a.k-b2.k);let found=null;
   let found_d=0;for(let i=0;i<Math.min(3,list.length);i++){if(los(b,list[i].c,list[i].tp,list[i].dist)){found=list[i].c;found_d=list[i].dist;break;}}
   if(found){if(b.target!==found){b.target=found;b.react=R(.35,.8)*DIFF[CFG.diff].r*(1+found_d/120);}b.lostT=0;}
@@ -1949,12 +1985,13 @@ function botShoot(b,tp){
   const dist=Math.hypot(tp.x-b.pos.x,tp.z-b.pos.z),isP=b.target==='player';
   let p=WEAP[w].bacc*Math.max(.15,1-dist/BRANGE[w])*DIFF[CFG.diff].a;
   if(isP){p*=stance==='crouch'?.8:stance==='prone'?.55:1;if(moveVec().lengthSq()>.01)p*=.75;if(driving)p*=.6;}else p=Math.min(.9,p*1.7+.08);
-  const hit=Math.random()<p;
+  if(b.boss){p=Math.min(.85,p*1.6+.1);b.cool*=.6;}
+  const hit=Math.random()<p;const BM=b.boss?2.2:1;
   b.g.updateMatrixWorld();const mz=new THREE.Vector3(.18,1.33,-.32+WEAP[w].muz).applyMatrix4(b.g.matrixWorld);
   const end=new THREE.Vector3(tp.x+(hit?0:R(-1.5,1.5)),tp.y+(isP?Math.max(.3,P.eye*.7):1.2)+(hit?0:R(-.4,1.2)),tp.z+(hit?0:R(-1.5,1.5)));
   tracer(mz,end);const vol=Math.max(0,1-camera.position.distanceTo(mz)/260);if(vol>.03)botSound(w,vol);
   if(party&&party.host)party.bsh.push([++party.seq,+mz.x.toFixed(1),+mz.y.toFixed(1),+mz.z.toFixed(1),+end.x.toFixed(1),+end.y.toFixed(1),+end.z.toFixed(1),WI[w]]);
-  if(hit){if(isP){if(driving&&Math.random()<.7)damageCar(driving,BDMG[w].p*.4,null);else damagePlayer(BDMG[w].p*R(.8,1.2)*DIFF[CFG.diff].d*(driving?.5:1),b);}else if(b.target.isRemote){if(party)party.bh.push([++party.seq,b.target.peer,Math.round(BDMG[w].p*R(.8,1.2)*DIFF[CFG.diff].d),b.name]);}else damageBot(b.target,BDMG[w].b*R(.8,1.2),b,WEAP[w].short);}
+  if(hit){if(isP){if(driving&&Math.random()<.7)damageCar(driving,BDMG[w].p*.4,null);else damagePlayer(BDMG[w].p*R(.8,1.2)*DIFF[CFG.diff].d*(driving?.5:1)*BM,b);}else if(b.target.isRemote){if(party)party.bh.push([++party.seq,b.target.peer,Math.round(BDMG[w].p*R(.8,1.2)*DIFF[CFG.diff].d*BM),b.name]);}else damageBot(b.target,BDMG[w].b*R(.8,1.2)*BM,b,WEAP[w].short);}
 }
 function damagePlayer(dmg,src){if(ctl){if(ctl.kind==='bot'&&ctl.ref.alive)damageBot(ctl.ref,dmg,src&&bots.includes(src)?src:null,'');return;}if(!P.alive||!G.running||CFG.god||dinoMode)return;dmg*=dmgMul();P.hp-=dmg;dmgT=1;tone(160,80,.12,.3,'square');hudHP();
   if(src&&src.alive&&P.hp>0&&Math.random()<.5)feed('⚠️ '+src.name+' sana ateş ediyor!');

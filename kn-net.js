@@ -44,7 +44,7 @@
   function onMsg(m) {
     if (m.t === 'authok') {
       everAuthed = true; resumeKey = m.key;
-      me = { id: m.id, owner: !!m.owner };
+      me = { id: m.id, owner: !!m.owner }; KN.abuse = m.abuse || '';
       for (const p in m.docs) { docs[p] = m.docs[p]; fire(p); }
       (m.pending || []).forEach(addReq);
       for (const R of rooms.values()) R.rejoin();
@@ -53,6 +53,8 @@
     if (m.t === 'authfail') { dead = true; readyRes(false); if (everAuthed) { bigMsg('🔄 Oyun güncellendi, yenileniyor…'); setTimeout(() => location.replace('/'), 800); return; } bigMsg('Bu giriş artık geçerli değil.<br><br><a href="/">🔄 Yeniden giriş yap</a>'); return; }
     if (m.t === 'kicked') { dead = true; bigMsg('🚫 Oyundan çıkarıldın.'); return; }
     if (m.t === 'req') return addReq(m);
+    if (m.t === 'abuse') { KN.abuse = m.id || ''; try { KN.onAbuse && KN.onAbuse(KN.abuse); } catch (e) { console.error(e); } return; }
+    if (m.t === 'roomend') { const R = rooms.get(m.room); if (R) { R.left = true; rooms.delete(m.room); } try { KN.onRoomEnd && KN.onRoomEnd(m.room); } catch (e) { console.error(e); } return; }
     if (m.t === 'reqgone') return delReq(m.id);
     if (m.t === 'doc') { docs[m.path] = m.data; fire(m.path); return; }
     if (m.rid && waits.has(m.rid)) { const r = waits.get(m.rid); waits.delete(m.rid); r(m); }
@@ -107,6 +109,12 @@
       const R = makeRoom(name); rooms.set(name, R); const ok = await R.doJoin(); if (!ok) { rooms.delete(name); const e = new Error('join'); e.code = 'upstream_error'; throw e; } return R.api; },
     peers() { return []; }, onPeers() { return () => {}; }, presence() { return Promise.resolve(); }, emit() { return Promise.resolve(); }, on() { return () => {}; }, connected() { return !!(ws && ws.readyState === 1); } });
 
+  // sahibe özel komutlar (oyun bunları window.KN üzerinden kullanır)
+  const KN = window.KN = { abuse: window.KN_ABUSE || '', onAbuse: null, onRoomEnd: null,
+    isOwner: () => !!(me && me.owner),
+    async rooms() { const r = await call({ t: 'rooms' }); return (r && r.list) || []; },
+    endRoom(room) { send({ t: 'endroom', room }); },
+    setAbuse(on) { send({ t: 'setabuse', on: !!on }); } };
   window.claude = Object.freeze({ async use(name) { const ok = await ready; if (!ok) return null; return name === 'room' ? lobby : name === 'db' ? db : name === 'user' ? user : null; } });
   if (!ticket || !dev) { dead = true; readyRes(false); document.addEventListener('DOMContentLoaded', () => bigMsg('Oyuna giriş sayfasından girmelisin.<br><br><a href="/">➡️ Giriş sayfası</a>')); return; }
   history.replaceState(null, '', '/');

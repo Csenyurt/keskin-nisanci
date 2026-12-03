@@ -16,6 +16,7 @@ const STATE_FILE = path.join(DATA_DIR, 'state.json');
 let state = { owner: null, names: {}, docs: {} };
 try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) {}
 try { state = Object.assign(state, JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'))); } catch (e) {}
+if (!state.abuse) state.abuse = { on: /^(1|evet|yes|true)$/i.test(process.env.ADMIN_ABUSE || ''), id: process.env.ADMIN_ABUSE_ID || 'abuse1' };
 if (/^(1|evet|yes|true)$/i.test(process.env.SAHIP_SIFIRLA || '')) { state.owner = null; console.log('Sahip sıfırlandı'); }
 let saveT = null;
 function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(state)); fs.renameSync(STATE_FILE + '.tmp', STATE_FILE); } catch (e) { console.error('kayıt hatası', e.message); } }, 300); }
@@ -31,7 +32,7 @@ const read = f => fs.readFileSync(path.join(DIR, f));
 let GAME = null;
 function gameHtml(ticket) {
   if (!GAME) GAME = read('game.html').toString();
-  const ab = /^(1|evet|yes|true)$/i.test(process.env.ADMIN_ABUSE || '') ? (process.env.ADMIN_ABUSE_ID || 'abuse1') : '';
+  const ab = state.abuse && state.abuse.on ? state.abuse.id : '';
   return GAME.replace('<!--KN_NET-->', `<script>window.KN_TICKET=${JSON.stringify(ticket)};window.KN_ABUSE=${JSON.stringify(ab)};</script><script src="/kn-net.js"></script>`);
 }
 
@@ -145,7 +146,7 @@ server.on('upgrade', (req, socket) => {
       const key = m.t === 'resume' ? String(m.key) : rid(); resumes.set(key, info);
       sess = { c, pub: info.pub, name: info.name, rooms: new Map() }; sessions.add(sess);
       const owner = sess.pub === state.owner;
-      c.send({ t: 'authok', id: sess.pub, owner, key, docs: { 'mod/state': docState(), 'mod/bans': state.docs['mod/bans'] || null }, pending: owner ? pendingList() : [] });
+      c.send({ t: 'authok', id: sess.pub, owner, key, abuse: state.abuse.on ? state.abuse.id : '', docs: { 'mod/state': docState(), 'mod/bans': state.docs['mod/bans'] || null }, pending: owner ? pendingList() : [] });
       return;
     }
     if (!sess) return;
@@ -154,6 +155,25 @@ server.on('upgrade', (req, socket) => {
       const p = pending.get(String(m.id || '')); if (!p) return;
       pending.delete(String(m.id)); toOwner({ t: 'reqgone', id: m.id });
       if (m.ok) p.c.send({ t: 'ok', ticket: issueTicket(p.pub, p.name) }); else p.c.send({ t: 'denied', why: 'no' });
+      return;
+    }
+    if (m.t === 'rooms') {
+      if (sess.pub !== state.owner) return c.send({ t: 'roomsres', rid: m.rid, list: [] });
+      const list = [];
+      for (const [name, R] of rooms) { if (!name.startsWith('kn-')) continue; const ps = [...R.values()]; const host = ps.find(x => x.presence && x.presence.h === 1);
+        list.push({ room: name, code: name.slice(3), n: ps.length, host: host ? cleanName(host.presence.n) || 'Oyuncu' : '?', st: host && host.presence.st === 'game' ? 'game' : 'lobby', names: ps.slice(0, 8).map(x => cleanName(x.presence && x.presence.n) || 'Oyuncu'), mine: ps.some(x => x.sess === sess) }); }
+      return c.send({ t: 'roomsres', rid: m.rid, list });
+    }
+    if (m.t === 'endroom') {
+      if (sess.pub !== state.owner) return;
+      const name = String(m.room || ''); const R = rooms.get(name); if (!R) return;
+      for (const [pid, x] of [...R]) { x.sess.rooms.delete(name); x.sess.c.send({ t: 'roomend', room: name }); }
+      rooms.delete(name); return;
+    }
+    if (m.t === 'setabuse') {
+      if (sess.pub !== state.owner) return;
+      const on = !!m.on; state.abuse = { on, id: on ? 'ab' + Date.now().toString(36) : state.abuse.id }; save();
+      for (const s of sessions) s.c.send({ t: 'abuse', id: on ? state.abuse.id : '' });
       return;
     }
     if (m.t === 'join') {
