@@ -1,6 +1,7 @@
 services:
   keskin-nisanci:
-    build: .
+    build:
+      context: https://github.com/Csenyurt/keskin-nisanci.git#main
     pull_policy: build
     container_name: keskin-nisanci
     restart: unless-stopped
